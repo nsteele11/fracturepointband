@@ -1230,7 +1230,7 @@ document.addEventListener('DOMContentLoaded', function() {
 });
 
 function initEpkPdfViewer() {
-    const EPK_PDF_URL = 'epk/FracturePoint_EPK.pdf?v=20260928';
+    const EPK_PDF_URL = 'epk/FracturePoint_EPK.pdf?v=20260928b';
     const DEFAULT_SCALE = 0.8575;
     const MIN_SCALE = 0.5;
     const MAX_SCALE = 3;
@@ -1255,7 +1255,7 @@ function initEpkPdfViewer() {
 
     function showCustomViewer() {
         if (fallbackIframe) fallbackIframe.style.display = 'none';
-        if (canvas) canvas.style.display = 'block';
+        if (canvas) canvas.style.display = 'none';
         if (navEl) navEl.style.display = '';
     }
 
@@ -1275,7 +1275,8 @@ function initEpkPdfViewer() {
     let currentPage = 1;
     let scale = DEFAULT_SCALE;
     let totalPages = 0;
-    let renderTask = null;
+    let renderToken = 0;
+    let pageCanvases = [];
 
     function updateButtons() {
         prevBtn.disabled = currentPage <= 1;
@@ -1288,28 +1289,63 @@ function initEpkPdfViewer() {
         pageInfo.textContent = totalPages ? currentPage + ' / ' + totalPages : '— / —';
     }
 
-    async function renderPage() {
-        if (!pdfDoc) return;
-        if (renderTask) renderTask.cancel();
+    function scrollToPage(pageNumber) {
+        const target = pageCanvases[pageNumber - 1];
+        if (!target || !canvasWrap) return;
+        const top = target.getBoundingClientRect().top - canvasWrap.getBoundingClientRect().top + canvasWrap.scrollTop;
+        canvasWrap.scrollTo({ top: Math.max(0, top - 8), behavior: 'smooth' });
+    }
 
-        const page = await pdfDoc.getPage(currentPage);
-        const viewport = page.getViewport({ scale: scale });
-
-        canvas.height = viewport.height;
-        canvas.width = viewport.width;
-
-        const ctx = canvas.getContext('2d');
-        renderTask = page.render({
-            canvasContext: ctx,
-            viewport: viewport
+    function syncCurrentPageFromScroll() {
+        if (!canvasWrap || !pageCanvases.length) return;
+        const wrapTop = canvasWrap.getBoundingClientRect().top;
+        let best = 1;
+        let bestDist = Infinity;
+        pageCanvases.forEach((pageCanvas, index) => {
+            const dist = Math.abs(pageCanvas.getBoundingClientRect().top - wrapTop);
+            if (dist < bestDist) {
+                bestDist = dist;
+                best = index + 1;
+            }
         });
-        try {
-            await renderTask.promise;
-        } catch (e) {
-            if (e?.name !== 'RenderingCancelledException') throw e;
+        if (best !== currentPage) {
+            currentPage = best;
+            updateButtons();
+            updatePageInfo();
         }
-        renderTask = null;
+    }
 
+    async function renderAllPages() {
+        if (!pdfDoc || !canvasWrap) return;
+        const token = ++renderToken;
+        pageCanvases.forEach((pageCanvas) => pageCanvas.remove());
+        pageCanvases = [];
+
+        for (let pageNumber = 1; pageNumber <= totalPages; pageNumber++) {
+            if (token !== renderToken) return;
+            const page = await pdfDoc.getPage(pageNumber);
+            if (token !== renderToken) return;
+
+            const viewport = page.getViewport({ scale: scale });
+            const pageCanvas = document.createElement('canvas');
+            pageCanvas.className = 'epk-pdf-page-canvas';
+            pageCanvas.width = viewport.width;
+            pageCanvas.height = viewport.height;
+            pageCanvas.setAttribute('aria-label', 'Press kit page ' + pageNumber);
+            canvasWrap.insertBefore(pageCanvas, fallbackIframe);
+            pageCanvases.push(pageCanvas);
+
+            try {
+                await page.render({
+                    canvasContext: pageCanvas.getContext('2d'),
+                    viewport: viewport
+                }).promise;
+            } catch (e) {
+                if (e?.name !== 'RenderingCancelledException') throw e;
+            }
+        }
+
+        if (token !== renderToken) return;
         updateButtons();
         updatePageInfo();
     }
@@ -1323,38 +1359,36 @@ function initEpkPdfViewer() {
             currentPage = 1;
             scale = DEFAULT_SCALE;
             showCustomViewer();
-            await renderPage();
+            await renderAllPages();
         } catch (err) {
             console.error('EPK PDF load error:', err);
             showFallback();
         }
     }
 
-    prevBtn.addEventListener('click', async () => {
-        if (currentPage > 1) {
-            currentPage--;
-            await renderPage();
-        }
+    if (canvasWrap) {
+        canvasWrap.addEventListener('scroll', syncCurrentPageFromScroll, { passive: true });
+    }
+
+    prevBtn.addEventListener('click', () => {
+        if (currentPage > 1) scrollToPage(currentPage - 1);
     });
 
-    nextBtn.addEventListener('click', async () => {
-        if (currentPage < totalPages) {
-            currentPage++;
-            await renderPage();
-        }
+    nextBtn.addEventListener('click', () => {
+        if (currentPage < totalPages) scrollToPage(currentPage + 1);
     });
 
     zoomOutBtn.addEventListener('click', async () => {
         if (scale > MIN_SCALE) {
             scale = Math.max(MIN_SCALE, scale - ZOOM_STEP);
-            await renderPage();
+            await renderAllPages();
         }
     });
 
     zoomInBtn.addEventListener('click', async () => {
         if (scale < MAX_SCALE) {
             scale = Math.min(MAX_SCALE, scale + ZOOM_STEP);
-            await renderPage();
+            await renderAllPages();
         }
     });
 
