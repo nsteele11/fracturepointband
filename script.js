@@ -627,7 +627,6 @@ function renderShows(upcomingShows, pastShows, setlistCatalog) {
                 const doors = getDoorsTime(show);
                 const venue = show.venue || show.venue_ || 'TBA';
                 const city = show.city || show.city_ || show.location || '';
-                const buyTicketsHTML = getBuyTicketsHTML(show);
                 const setlistHTML = setlistButtonHTML(show, setlistCatalog);
                 
                 return `
@@ -637,7 +636,6 @@ function renderShows(upcomingShows, pastShows, setlistCatalog) {
                     <div class="show-venue">${formatSheetText(venue)}</div>
                     <div class="show-city">${formatSheetText(city)}</div>
                     ${setlistHTML ? `<div class="show-setlist">${setlistHTML}</div>` : ''}
-                    <div class="show-tickets-mobile">${buyTicketsHTML}</div>
                 </div>
             `;
             }).join('');
