@@ -14,6 +14,9 @@
     <meta name="color-scheme" content="dark">
     <meta name="theme-color" content="#000000">
     <title>FracturePoint</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Special+Elite&display=swap" rel="stylesheet">
     <link rel="icon" type="image/png" href="logofav.png">
     <link rel="shortcut icon" type="image/png" href="logofav.png">
     <link rel="stylesheet" href="styles.css">
@@ -44,7 +47,7 @@
                         <thead>
                             <tr>
                                 <th>Date</th>
-                                <th>Set Time</th>
+                                <th>Doors</th>
                                 <th>Venue</th>
                                 <th>City</th>
                                 <th>Pre Order Price</th>
@@ -69,10 +72,10 @@
                         <thead>
                             <tr>
                                 <th>Date</th>
-                                <th>Set Time</th>
+                                <th>Doors</th>
                                 <th>Venue</th>
                                 <th>City</th>
-                                <th>Pre Order Price</th>
+                                <th>Setlist</th>
                             </tr>
                         </thead>
                         <tbody id="past-shows">
@@ -214,6 +217,19 @@
                     <a id="merch-modal-buy" class="merch-buy-btn" href="#" target="_blank" rel="noopener noreferrer" hidden>Buy Now</a>
                     <p id="merch-modal-unavailable" class="merch-unavailable-msg">Purchase link coming soon — check back shortly.</p>
                 </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="setlist-modal" class="setlist-modal" hidden aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="setlist-modal-venue">
+        <div class="setlist-modal-backdrop" data-setlist-close></div>
+        <div class="setlist-sheet">
+            <button type="button" class="setlist-close" aria-label="Close setlist" data-setlist-close>&times;</button>
+            <div class="setlist-paper">
+                <p id="setlist-modal-date" class="setlist-paper-date"></p>
+                <h3 id="setlist-modal-venue" class="setlist-paper-venue"></h3>
+                <ul id="setlist-modal-songs" class="setlist-paper-songs"></ul>
+                <ul id="setlist-modal-notes" class="setlist-paper-notes" hidden></ul>
             </div>
         </div>
     </div>

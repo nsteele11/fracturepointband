@@ -530,6 +530,40 @@ body::before {
     color: var(--pewter-gold);
     font-weight: 600;
     font-size: 1rem;
+    line-height: 1.35;
+}
+
+.shows-table .setlist-link,
+.show-card-mobile .setlist-link {
+    font-family: inherit;
+    color: var(--pewter-gold);
+    background: transparent;
+    border: 1px solid var(--pewter-gold);
+    border-radius: 4px;
+    padding: 0.4rem 0.8rem;
+    display: inline-block;
+    cursor: pointer;
+    font-size: 0.9rem;
+    font-weight: 600;
+    letter-spacing: 0.03em;
+    transition: all 0.3s ease;
+}
+
+.shows-table .setlist-link:hover,
+.show-card-mobile .setlist-link:hover,
+.shows-table .setlist-link:focus-visible,
+.show-card-mobile .setlist-link:focus-visible {
+    background-color: var(--pewter-gold);
+    color: var(--bg-black);
+    outline: none;
+}
+
+.setlist-empty {
+    color: rgba(184, 160, 130, 0.5);
+}
+
+.show-card-mobile .show-setlist {
+    margin-top: 0.85rem;
 }
 
 .shows-table .show-tickets {
@@ -570,6 +604,32 @@ body::before {
     font-weight: 600;
     font-size: 1rem;
     cursor: not-allowed;
+}
+
+.shows-table .ticket-cell {
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.45rem;
+    max-width: 18rem;
+    vertical-align: middle;
+}
+
+.ticket-note {
+    margin: 0;
+    padding: 0.4rem 0.55rem;
+    border: 1px solid rgba(184, 160, 130, 0.55);
+    background: rgba(184, 160, 130, 0.1);
+    color: var(--pewter-gold-hover);
+    font-size: 0.75rem;
+    font-weight: 600;
+    line-height: 1.35;
+    text-align: center;
+}
+
+.ticket-note strong {
+    color: var(--text-light);
+    font-weight: 800;
 }
 
 .shows-table .loading,
@@ -1409,6 +1469,23 @@ body::before {
     font-style: italic;
 }
 
+.show-card-mobile .ticket-link-square {
+    font-weight: 600;
+    background-color: rgba(184, 160, 130, 0.1);
+    border: 2px solid var(--pewter-gold);
+}
+
+.show-card-mobile .ticket-cell {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.5rem;
+}
+
+.show-card-mobile .ticket-note {
+    text-align: left;
+}
+
 /* Responsive Design */
 @media (max-width: 768px) {
     .navbar {
@@ -1883,6 +1960,137 @@ body.merch-modal-open {
 @media (min-width: 1024px) {
     .merch-grid {
         grid-template-columns: repeat(3, 1fr);
+    }
+}
+
+.setlist-modal {
+    position: fixed;
+    inset: 0;
+    z-index: 2100;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 1.5rem;
+}
+
+.setlist-modal[aria-hidden="false"]:not([hidden]) {
+    display: flex;
+}
+
+body.setlist-open {
+    overflow: hidden;
+}
+
+.setlist-modal-backdrop {
+    position: absolute;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.78);
+    backdrop-filter: blur(3px);
+}
+
+.setlist-sheet {
+    position: relative;
+    z-index: 1;
+    width: min(30rem, 100%);
+}
+
+.setlist-paper {
+    max-height: min(82vh, 42rem);
+    overflow: auto;
+    background-color: #f4efe2;
+    background-image:
+        radial-gradient(ellipse at 12% 0%, rgba(255, 255, 255, 0.75), transparent 42%),
+        radial-gradient(ellipse at 100% 100%, rgba(196, 176, 140, 0.28), transparent 46%),
+        linear-gradient(180deg, #f7f3e8 0%, #efe6d2 100%);
+    color: #1a1612;
+    padding: 2.5rem 2.15rem 2.7rem;
+    box-shadow:
+        0 1px 0 rgba(255, 255, 255, 0.85) inset,
+        0 22px 50px rgba(0, 0, 0, 0.55),
+        0 2px 8px rgba(0, 0, 0, 0.35);
+    font-family: "Special Elite", "Courier New", Courier, monospace;
+    transform: rotate(-0.35deg);
+}
+
+.setlist-close {
+    position: absolute;
+    top: -0.35rem;
+    right: -0.35rem;
+    z-index: 2;
+    width: 2.1rem;
+    height: 2.1rem;
+    border: none;
+    border-radius: 50%;
+    background: #f4efe2;
+    color: #2a241c;
+    font-family: "Special Elite", "Courier New", Courier, monospace;
+    font-size: 1.55rem;
+    line-height: 1;
+    cursor: pointer;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+}
+
+.setlist-close:hover,
+.setlist-close:focus-visible {
+    background: #fffaf0;
+    outline: none;
+}
+
+.setlist-paper-date {
+    margin: 0 1.4rem 0.35rem 0;
+    font-size: 1.05rem;
+    line-height: 1.45;
+}
+
+.setlist-paper-venue {
+    margin: 0 1.4rem 1.15rem 0;
+    padding-bottom: 0.75rem;
+    border-bottom: 1px solid rgba(26, 22, 18, 0.35);
+    font-size: 1.22rem;
+    font-weight: 400;
+    line-height: 1.35;
+}
+
+.setlist-paper-songs {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+.setlist-paper-songs li {
+    margin: 0;
+    padding: 0.32rem 0;
+    font-size: 1.08rem;
+    line-height: 1.55;
+}
+
+.setlist-paper-notes {
+    list-style: none;
+    margin: 1.4rem 0 0;
+    padding: 0.85rem 0 0;
+    border-top: 1px solid rgba(26, 22, 18, 0.28);
+}
+
+.setlist-paper-notes[hidden] {
+    display: none;
+}
+
+.setlist-paper-notes li {
+    margin: 0;
+    padding: 0.22rem 0;
+    font-size: 0.92rem;
+    line-height: 1.45;
+}
+
+@media (max-width: 768px) {
+    .setlist-paper {
+        transform: none;
+        padding: 2.1rem 1.35rem 2.3rem;
+    }
+
+    .setlist-close {
+        top: 0.35rem;
+        right: 0.35rem;
     }
 }
 

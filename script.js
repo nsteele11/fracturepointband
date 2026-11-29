@@ -1,6 +1,9 @@
 // Google Sheets configuration
-const GOOGLE_SHEET_ID = '2PACX-1vSIwspp_P8-nqaWd2HM6u0Dkh7_XcO_Hrc6E4-QDqFDUABZQpUvQ1NdzJEkTFazripJxfTT7D3w6yuX';
+// Published CSV id from File → Share → Publish to web. Replace this when the shows sheet is copied to a new Drive file.
+const GOOGLE_SHEET_ID = '2PACX-1vTSie4-1pQO5_GNz8iEB9JuG_oN5vhGedGmWBpPd73ScmOQg-CtIis2HFgdzMhpfaWSDZUktzQGlo1t';
 const GOOGLE_SHEET_URL = `https://docs.google.com/spreadsheets/d/e/${GOOGLE_SHEET_ID}/pub?output=csv`;
+const SETLIST_SHEET_URL = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vQQYuZh0hzDnPSLHVC7KZPXehzCBjoqjLyGuTo5KJ1n9FPZah7XYFcfJ4R7WWEf7YdG7RXwVMKIYpvx/pub?gid=415367830&single=true&output=csv';
+const setlistViews = new Map();
 
 // Cloudinary configuration - photos load from folder (including subfolders) via Netlify function
 const CLOUDINARY_CLOUD_NAME = 'dhvetz6qg';
@@ -117,85 +120,91 @@ async function fetchShowsData() {
     }
 }
 
-// Parse CSV data format
-function parseCSVData(csvText) {
-    const shows = [];
-    // Handle both \r\n and \n line endings
-    const lines = csvText.trim().split(/\r?\n/).filter(line => line.trim().length > 0);
-    
-    if (lines.length < 2) {
-        console.log('Not enough lines in CSV:', lines.length);
-        return shows; // Need at least header and one data row
-    }
-    
-    // Parse headers (strip BOM from first header if present)
-    let headerLine = lines[0];
-    if (headerLine.charCodeAt(0) === 0xFEFF) {
-        headerLine = headerLine.slice(1);
-    }
-    const headers = parseCSVLine(headerLine);
-    console.log('CSV Headers:', headers);
-    
-    // Parse data rows
-    for (let i = 1; i < lines.length; i++) {
-        const values = parseCSVLine(lines[i]);
-        const show = {};
-        
-        // Debug first row
-        if (i === 1) {
-            console.log('First data row values:', values);
-            console.log('Number of headers:', headers.length, 'Number of values:', values.length);
-        }
-        
-        headers.forEach((header, index) => {
-            if (values[index] !== undefined) {
-                const key = header.toString().trim().toLowerCase().replace(/\s+/g, '_').replace(/[^a-z0-9_]/g, '');
-                // Clean the value - remove quotes and trim
-                let value = values[index].trim();
-                // Remove surrounding quotes if present
-                if ((value.startsWith('"') && value.endsWith('"')) || (value.startsWith("'") && value.endsWith("'"))) {
-                    value = value.slice(1, -1);
-                }
-                show[key] = value;
-            }
-        });
-        
-        // Only add if there's at least a date or venue
-        if (show.date || show.venue) {
-            shows.push(show);
-        }
-    }
-    
-    console.log('Parsed shows count:', shows.length);
-    if (shows.length > 0) {
-        console.log('Sample parsed show:', shows[0]);
-        console.log('CSV keys for first show:', Object.keys(shows[0]));
-    }
-    
-    return shows;
-}
+// Parse CSV, including quoted fields that contain commas, quotes, or line breaks.
+function parseCSVRecords(csvText) {
+    let text = csvText;
+    if (text.charCodeAt(0) === 0xFEFF) text = text.slice(1);
 
-// Parse a CSV line handling quoted fields
-function parseCSVLine(line) {
-    const result = [];
+    const records = [];
+    let row = [];
     let current = '';
     let inQuotes = false;
-    
-    for (let i = 0; i < line.length; i++) {
-        const char = line[i];
-        
-        if (char === '"') {
-            inQuotes = !inQuotes;
-        } else if (char === ',' && !inQuotes) {
-            result.push(current);
+
+    for (let i = 0; i < text.length; i++) {
+        const char = text[i];
+        if (inQuotes) {
+            if (char === '"') {
+                if (text[i + 1] === '"') {
+                    current += '"';
+                    i++;
+                } else {
+                    inQuotes = false;
+                }
+            } else {
+                current += char;
+            }
+        } else if (char === '"') {
+            inQuotes = true;
+        } else if (char === ',') {
+            row.push(current);
+            current = '';
+        } else if (char === '\n' || char === '\r') {
+            if (char === '\r' && text[i + 1] === '\n') i++;
+            row.push(current);
+            if (row.some(cell => cell.trim() !== '')) records.push(row);
+            row = [];
             current = '';
         } else {
             current += char;
         }
     }
-    result.push(current);
-    
-    return result;
+
+    if (current.length || row.length) {
+        row.push(current);
+        if (row.some(cell => cell.trim() !== '')) records.push(row);
+    }
+
+    return records;
+}
+
+function parseCSVData(csvText) {
+    const shows = [];
+    const records = parseCSVRecords(csvText);
+
+    if (records.length < 2) {
+        console.log('Not enough rows in CSV:', records.length);
+        return shows;
+    }
+
+    const headers = records[0];
+    console.log('CSV Headers:', headers);
+
+    for (let i = 1; i < records.length; i++) {
+        const values = records[i];
+        const show = {};
+
+        if (i === 1) {
+            console.log('First data row values:', values);
+            console.log('Number of headers:', headers.length, 'Number of values:', values.length);
+        }
+
+        headers.forEach((header, index) => {
+            if (values[index] === undefined) return;
+            const key = header.toString().trim().toLowerCase().replace(/\s+/g, '_').replace(/[^a-z0-9_]/g, '');
+            if (!key) return;
+            show[key] = values[index].trim();
+        });
+
+        if (show.date || show.venue) shows.push(show);
+    }
+
+    console.log('Parsed shows count:', shows.length);
+    if (shows.length > 0) {
+        console.log('Sample parsed show:', shows[0]);
+        console.log('CSV keys for first show:', Object.keys(shows[0]));
+    }
+
+    return shows;
 }
 
 // Format date for display - full day of week, full month, day, year (no comma after weekday)
@@ -220,53 +229,312 @@ function formatDate(dateString) {
     }
 }
 
-// Helper function to get buy tickets HTML
-// Sheet column: Buy_Tickets_Option. Online = link, other values = display exact sheet text.
+// Ticket column
+// Buy_Tickets_Option:
+//   Online          → Buy Tickets (Square). URL goes in Link.
+//   Link            → Link to Tickets (promoter page). URL goes in Link.
+//   anything else   → shown as plain text (Doors Only, Not Available, …)
+// Ticket_Notes (or Show_Notes): shown under that show's ticket line.
+//   "FracturePoint" or "Yes" uses the standard credit reminder. Any other text is shown as written.
+const TICKET_CREDIT_NOTE = 'Mention FracturePoint when you buy so the band gets credit.';
+
+function escapeHtml(value) {
+    return String(value)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+}
+
+function isHttpUrl(value) {
+    return /^https?:\/\/\S+$/i.test(String(value || '').trim());
+}
+
+function getShowValue(show, key) {
+    const direct = show[key];
+    if (direct !== undefined && String(direct).trim() !== '') return String(direct).trim();
+    const found = Object.keys(show).find(k =>
+        k.replace(/[^a-z0-9_]/g, '') === key ||
+        k.toLowerCase().replace(/\s+/g, '_').replace(/[^a-z0-9_]/g, '') === key
+    );
+    return found ? String(show[found] || '').trim() : '';
+}
+
+function getTicketUrl(show) {
+    const namedKeys = ['link', 'ticket_url', 'ticket_link', 'url'];
+    for (const key of namedKeys) {
+        const value = getShowValue(show, key);
+        if (isHttpUrl(value)) return value;
+    }
+    for (const val of Object.values(show)) {
+        const value = String(val || '').trim();
+        if (isHttpUrl(value)) return value;
+    }
+    return '';
+}
+
+function getDoorsTime(show) {
+    const value = (show.doors || show.set_time || show.settime || show.time || '').toString().trim();
+    return value || 'TBA';
+}
+
+function formatSheetText(value) {
+    return escapeHtml(value).replace(/\r?\n/g, '<br>');
+}
+
+function getTicketNote(show) {
+    const keys = ['ticket_notes', 'ticket_note', 'show_notes', 'show_note', 'buyer_note', 'credit_note', 'mention'];
+    for (const key of keys) {
+        const value = getShowValue(show, key);
+        if (!value) continue;
+        const lower = value.toLowerCase();
+        if (lower === 'none' || lower === 'n/a' || lower === 'no') continue;
+        if (lower === 'yes' || lower === 'y' || lower === 'true' || lower === 'fracturepoint') {
+            return TICKET_CREDIT_NOTE;
+        }
+        return value;
+    }
+    return '';
+}
+
+function formatTicketNote(note) {
+    return formatSheetText(note).replace(/FracturePoint/g, '<strong>FracturePoint</strong>');
+}
+
+function getBuyTicketsOption(show) {
+    let rawValue = getShowValue(show, 'buy_tickets_option');
+    if (rawValue) return rawValue;
+
+    for (const val of Object.values(show)) {
+        const v = String(val || '').trim().toLowerCase().replace(/\s+/g, ' ');
+        if (
+            v === 'door sales only' ||
+            v === 'online' ||
+            v === 'link' ||
+            v === 'link to tickets' ||
+            (v.includes('door') && v.includes('sales') && v.includes('only'))
+        ) {
+            return String(val || '').trim();
+        }
+    }
+    return '';
+}
+
 function getBuyTicketsHTML(show) {
-    // Primary: Buy_Tickets_Option (header normalizes to buy_tickets_option)
-    let rawValue = (show.buy_tickets_option || '').toString().trim();
-    
-    // Fallback: try matching key by normalized name (handles header variations)
-    if (!rawValue) {
-        const targetKey = 'buy_tickets_option';
-        const found = Object.keys(show).find(k => 
-            k.replace(/[^a-z0-9_]/g, '') === targetKey || 
-            k.toLowerCase().replace(/\s+/g, '_').replace(/[^a-z0-9_]/g, '') === targetKey
-        );
-        if (found) rawValue = (show[found] || '').toString().trim();
-    }
-    
-    // Fallback: find "Door Sales Only" or "Online" in any column (handles column name mismatch)
-    if (!rawValue) {
-        for (const val of Object.values(show)) {
-            const v = (val || '').toString().trim().toLowerCase().replace(/\s+/g, ' ');
-            if (v === 'door sales only' || v === 'online' || (v.includes('door') && v.includes('sales') && v.includes('only'))) {
-                rawValue = (val || '').toString().trim();
-                break;
-            }
-        }
-    }
-    
+    const rawValue = getBuyTicketsOption(show);
     const normalizedValue = rawValue.toLowerCase().replace(/\s+/g, ' ');
-    
-    if (normalizedValue === 'online') {
-        const ticketUrl = show.link || show.ticket_url || show.tickets || show.ticket_link || show.url || '#';
-        if (ticketUrl && ticketUrl !== '#') {
-            return `<a href="${ticketUrl}" target="_blank" class="ticket-link">Buy Tickets</a>`;
+    const note = getTicketNote(show);
+    const noteHTML = note ? `<p class="ticket-note">${formatTicketNote(note)}</p>` : '';
+    const isDirectSale = normalizedValue === 'online' || normalizedValue === 'buy tickets' || normalizedValue === 'square';
+    const isPromoterLink = normalizedValue === 'link' || normalizedValue === 'link to tickets' || normalizedValue === 'external' || normalizedValue === 'promoter';
+
+    let controlHTML = '';
+    if (isDirectSale || isPromoterLink) {
+        const ticketUrl = getTicketUrl(show);
+        if (ticketUrl) {
+            const label = isDirectSale ? 'Buy Tickets' : 'Link to Tickets';
+            const linkClass = isDirectSale ? 'ticket-link ticket-link-square' : 'ticket-link ticket-link-external';
+            controlHTML = `<a href="${escapeHtml(ticketUrl)}" target="_blank" rel="noopener noreferrer" class="${linkClass}">${label}</a>`;
+        } else {
+            controlHTML = `<span class="ticket-link-disabled">${escapeHtml(rawValue || (isDirectSale ? 'Online' : 'Link to Tickets'))}</span>`;
         }
-        return `<span class="ticket-link-disabled">${rawValue || 'Online'}</span>`;
+    } else if (rawValue) {
+        controlHTML = `<span class="ticket-link-disabled">${escapeHtml(rawValue)}</span>`;
     }
-    
-    // Display exact sheet value for all other options
-    return `<span class="ticket-link-disabled">${rawValue || ''}</span>`;
+
+    if (!controlHTML && !noteHTML) return '';
+    return `<div class="ticket-cell">${controlHTML}${noteHTML}</div>`;
+}
+
+function sheetDateKey(value) {
+    const text = String(value || '').trim();
+    const slash = text.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{2,4})/);
+    if (slash) {
+        const month = parseInt(slash[1], 10);
+        const day = parseInt(slash[2], 10);
+        let year = parseInt(slash[3], 10);
+        if (year < 100) year += 2000;
+        if (month < 1 || month > 12 || day < 1 || day > 31) return '';
+        return year + '-' + String(month).padStart(2, '0') + '-' + String(day).padStart(2, '0');
+    }
+    const iso = text.match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if (iso) return iso[1] + '-' + iso[2] + '-' + iso[3];
+    return '';
+}
+
+function canonicalVenue(value) {
+    const normalized = String(value || '')
+        .toLowerCase()
+        .replace(/&/g, ' and ')
+        .replace(/[^a-z0-9]+/g, ' ')
+        .trim();
+    if (!normalized) return '';
+    if (normalized === 'amh' || normalized.startsWith('amityville')) return 'amityville music hall';
+    if (normalized.includes('platt')) return 'plattduetsche park';
+    if (normalized.includes('delancey')) return 'the delancey';
+    return normalized;
+}
+
+function isFracturePointBand(band) {
+    return String(band || '').replace(/[^a-z]/gi, '').toLowerCase() === 'fracturepoint';
+}
+
+function formatSetlistLine(entry) {
+    const song = entry.note ? entry.song + '*' : entry.song;
+    if (!entry.band || isFracturePointBand(entry.band)) return song;
+    return song + ' (' + entry.band + ')';
+}
+
+function formatSetlistNote(entry) {
+    return '* ' + entry.song + ' — ' + entry.note;
+}
+
+async function fetchSetlists() {
+    try {
+        const response = await fetch(SETLIST_SHEET_URL);
+        const csvText = await response.text();
+        const records = parseCSVRecords(csvText);
+        if (records.length < 2) return new Map();
+
+        const headers = records[0].map(function(header) {
+            return header.toString().trim().toLowerCase();
+        });
+        const dateIndex = headers.indexOf('date');
+        const venueIndex = headers.indexOf('venue');
+        const bandIndex = headers.indexOf('band');
+        const songIndex = headers.indexOf('song');
+        const notesIndex = headers.findIndex(function(header) {
+            return header.replace(/\s+/g, ' ') === 'live notes' || header.replace(/\s+/g, '_') === 'live_notes';
+        });
+        if (dateIndex < 0 || songIndex < 0) return new Map();
+
+        const grouped = new Map();
+        for (let i = 1; i < records.length; i++) {
+            const row = records[i];
+            const date = (row[dateIndex] || '').trim();
+            const song = (row[songIndex] || '').trim();
+            const key = sheetDateKey(date);
+            if (!key || !song) continue;
+
+            const venue = venueIndex >= 0 ? (row[venueIndex] || '').trim() : '';
+            const band = bandIndex >= 0 ? (row[bandIndex] || '').trim() : '';
+            const note = notesIndex >= 0 ? (row[notesIndex] || '').trim() : '';
+            const groupKey = key + '|' + canonicalVenue(venue);
+            if (!grouped.has(groupKey)) {
+                grouped.set(groupKey, { dateKey: key, songs: [] });
+            }
+            grouped.get(groupKey).songs.push({ band: band, song: song, note: note });
+        }
+        return grouped;
+    } catch (error) {
+        console.error('Error fetching setlists:', error);
+        return new Map();
+    }
+}
+
+function matchSetlist(show, catalog) {
+    const key = sheetDateKey(show.date);
+    if (!key || !catalog || !catalog.size) return null;
+
+    const exact = catalog.get(key + '|' + canonicalVenue(show.venue));
+    if (exact && exact.songs.length) return exact;
+
+    const sameDay = [];
+    catalog.forEach(function(group) {
+        if (group.dateKey === key) sameDay.push(group);
+    });
+    if (sameDay.length === 1 && sameDay[0].songs.length) return sameDay[0];
+    return null;
+}
+
+function setlistButtonHTML(show, catalog) {
+    const match = matchSetlist(show, catalog);
+    if (!match) return '';
+
+    const key = sheetDateKey(show.date) + '|' + canonicalVenue(show.venue);
+    setlistViews.set(key, {
+        dateLabel: formatDate(show.date),
+        venue: (show.venue || 'TBA').toString().trim(),
+        songs: match.songs
+    });
+    return '<button type="button" class="setlist-link" data-setlist-key="' + escapeHtml(key) + '">Setlist</button>';
+}
+
+function initSetlistModal() {
+    const modal = document.getElementById('setlist-modal');
+    if (!modal) return;
+
+    const dateEl = document.getElementById('setlist-modal-date');
+    const venueEl = document.getElementById('setlist-modal-venue');
+    const songsEl = document.getElementById('setlist-modal-songs');
+    const notesEl = document.getElementById('setlist-modal-notes');
+    const paper = modal.querySelector('.setlist-paper');
+    let lastFocus = null;
+
+    function closeSetlist() {
+        modal.hidden = true;
+        modal.setAttribute('aria-hidden', 'true');
+        document.body.classList.remove('setlist-open');
+        if (lastFocus && typeof lastFocus.focus === 'function') lastFocus.focus();
+        lastFocus = null;
+    }
+
+    function openSetlist(key, trigger) {
+        const view = setlistViews.get(key);
+        if (!view) return;
+
+        lastFocus = trigger || document.activeElement;
+        dateEl.textContent = view.dateLabel;
+        venueEl.textContent = view.venue;
+        songsEl.replaceChildren();
+        view.songs.forEach(function(entry) {
+            const item = document.createElement('li');
+            item.textContent = formatSetlistLine(entry);
+            songsEl.appendChild(item);
+        });
+
+        const noted = view.songs.filter(function(entry) { return entry.note; });
+        if (notesEl) {
+            notesEl.replaceChildren();
+            noted.forEach(function(entry) {
+                const item = document.createElement('li');
+                item.textContent = formatSetlistNote(entry);
+                notesEl.appendChild(item);
+            });
+            notesEl.hidden = noted.length === 0;
+        }
+        if (paper) paper.scrollTop = 0;
+
+        modal.hidden = false;
+        modal.setAttribute('aria-hidden', 'false');
+        document.body.classList.add('setlist-open');
+        const closeBtn = modal.querySelector('.setlist-close');
+        if (closeBtn) closeBtn.focus();
+    }
+
+    document.addEventListener('click', function(e) {
+        const trigger = e.target.closest('[data-setlist-key]');
+        if (trigger) {
+            e.preventDefault();
+            openSetlist(trigger.getAttribute('data-setlist-key'), trigger);
+            return;
+        }
+        if (e.target.closest('[data-setlist-close]')) closeSetlist();
+    });
+
+    document.addEventListener('keydown', function(e) {
+        if (e.key === 'Escape' && modal.getAttribute('aria-hidden') === 'false') closeSetlist();
+    });
 }
 
 // Render shows to the page
-function renderShows(upcomingShows, pastShows) {
+function renderShows(upcomingShows, pastShows, setlistCatalog) {
     const upcomingTbody = document.getElementById('upcoming-shows');
     const upcomingCards = document.getElementById('upcoming-shows-cards');
     const pastTbody = document.getElementById('past-shows');
     const pastCards = document.getElementById('past-shows-cards');
+    if (!setlistCatalog) setlistCatalog = new Map();
+    setlistViews.clear();
     
     // Render upcoming shows as table rows (desktop)
     if (upcomingShows.length === 0) {
@@ -290,10 +558,10 @@ function renderShows(upcomingShows, pastShows) {
             return `
             <tr>
                 <td class="show-date">${formatDate(show.date)}</td>
-                <td class="show-time">${show.set_time || 'TBA'}</td>
-                <td class="show-venue">${show.venue || 'TBA'}</td>
-                <td class="show-city">${show.city || ''}</td>
-                <td class="show-price">${ticketPrice}</td>
+                <td class="show-time">${formatSheetText(getDoorsTime(show))}</td>
+                <td class="show-venue">${formatSheetText(show.venue || 'TBA')}</td>
+                <td class="show-city">${formatSheetText(show.city || '')}</td>
+                <td class="show-price">${formatSheetText(ticketPrice)}</td>
                 <td class="show-tickets">${buyTicketsHTML}</td>
             </tr>
         `;
@@ -308,10 +576,10 @@ function renderShows(upcomingShows, pastShows) {
                 return `
                 <div class="show-card-mobile">
                     <div class="show-date">${formatDate(show.date)}</div>
-                    <div class="show-time">Set Time: ${show.set_time || 'TBA'}</div>
-                    <div class="show-venue">${show.venue || 'TBA'}</div>
-                    <div class="show-city">${show.city || ''}</div>
-                    <div class="show-price">Pre Order Tickets: ${ticketPrice}</div>
+                    <div class="show-time">Doors: ${formatSheetText(getDoorsTime(show))}</div>
+                    <div class="show-venue">${formatSheetText(show.venue || 'TBA')}</div>
+                    <div class="show-city">${formatSheetText(show.city || '')}</div>
+                    <div class="show-price">Pre Order Tickets: ${formatSheetText(ticketPrice)}</div>
                     <div class="show-tickets-mobile">${buyTicketsHTML}</div>
                 </div>
             `;
@@ -335,22 +603,19 @@ function renderShows(upcomingShows, pastShows) {
         }
     } else {
         pastTbody.innerHTML = pastShows.map(show => {
-            const ticketPrice = show.ticket_price || show.price || 'TBA';
-            
-            // Extract and clean each field - same as upcoming shows
             const date = (show.date || '').toString().trim();
-            const setTime = (show.set_time || 'TBA').toString().trim();
+            const doors = getDoorsTime(show);
             const venue = (show.venue || 'TBA').toString().trim();
             const city = (show.city || '').toString().trim();
-            const price = (ticketPrice || 'TBA').toString().trim();
+            const setlistHTML = setlistButtonHTML(show, setlistCatalog);
             
             return `
             <tr>
                 <td class="show-date">${formatDate(date)}</td>
-                <td class="show-time">${setTime}</td>
-                <td class="show-venue">${venue}</td>
-                <td class="show-city">${city}</td>
-                <td class="show-price">${price}</td>
+                <td class="show-time">${formatSheetText(doors)}</td>
+                <td class="show-venue">${formatSheetText(venue)}</td>
+                <td class="show-city">${formatSheetText(city)}</td>
+                <td class="show-setlist">${setlistHTML || '<span class="setlist-empty">—</span>'}</td>
             </tr>
         `;
         }).join('');
@@ -360,19 +625,19 @@ function renderShows(upcomingShows, pastShows) {
             pastCards.innerHTML = pastShows.map(show => {
                 // Extract fields with fallbacks for various column name variations
                 const date = show.date || show.date_ || '';
-                const setTime = show.set_time || show.settime || show.time || show.set_time_ || 'TBA';
+                const doors = getDoorsTime(show);
                 const venue = show.venue || show.venue_ || 'TBA';
                 const city = show.city || show.city_ || show.location || '';
-                const ticketPrice = show.ticket_price || show.ticketprice || show.price || show.price_ || 'TBA';
                 const buyTicketsHTML = getBuyTicketsHTML(show);
+                const setlistHTML = setlistButtonHTML(show, setlistCatalog);
                 
                 return `
                 <div class="show-card-mobile">
                     <div class="show-date">${formatDate(date)}</div>
-                    <div class="show-time">Set Time: ${setTime}</div>
-                    <div class="show-venue">${venue}</div>
-                    <div class="show-city">${city}</div>
-                    <div class="show-price">Pre Order Tickets: ${ticketPrice}</div>
+                    <div class="show-time">Doors: ${formatSheetText(doors)}</div>
+                    <div class="show-venue">${formatSheetText(venue)}</div>
+                    <div class="show-city">${formatSheetText(city)}</div>
+                    ${setlistHTML ? `<div class="show-setlist">${setlistHTML}</div>` : ''}
                     <div class="show-tickets-mobile">${buyTicketsHTML}</div>
                 </div>
             `;
@@ -1210,9 +1475,15 @@ document.addEventListener('DOMContentLoaded', function() {
         console.error('Merch init error:', err);
     }
 
+    try {
+        initSetlistModal();
+    } catch (err) {
+        console.error('Setlist modal init error:', err);
+    }
+
     // Load shows data
-    fetchShowsData().then(({ upcomingShows, pastShows }) => {
-        renderShows(upcomingShows, pastShows);
+    Promise.all([fetchShowsData(), fetchSetlists()]).then(function(results) {
+        renderShows(results[0].upcomingShows, results[0].pastShows, results[1]);
     });
 
     // Load media gallery (videos + photos with tabs)
