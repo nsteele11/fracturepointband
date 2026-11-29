@@ -382,7 +382,7 @@ function isFracturePointBand(band) {
 function formatSetlistLine(entry) {
     const song = entry.note ? entry.song + '*' : entry.song;
     if (!entry.band || isFracturePointBand(entry.band)) return song;
-    return song + ' (' + entry.band + ')';
+    return song + ' - ' + entry.band;
 }
 
 function formatSetlistNote(entry) {
