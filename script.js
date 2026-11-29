@@ -29,7 +29,6 @@ const RELEASE_CAMPAIGN = {
     title: 'Violent Eyes',
     kicker: 'Debut Single',
     urgentKicker: 'Drops Tonight',
-    releasedKicker: 'Out Now',
     dateLabel: 'Coming September 17 at Midnight',
     artwork: 'images/VE CD - FRONT COVER FINAL.png',
     artworkAlt: 'Violent Eyes — Debut Single cover artwork',
@@ -579,7 +578,7 @@ function renderShows(upcomingShows, pastShows, setlistCatalog) {
                     <div class="show-time">Doors: ${formatSheetText(getDoorsTime(show))}</div>
                     <div class="show-venue">${formatSheetText(show.venue || 'TBA')}</div>
                     <div class="show-city">${formatSheetText(show.city || '')}</div>
-                    <div class="show-price">Pre Order Tickets: ${formatSheetText(ticketPrice)}</div>
+                    <div class="show-price">Ticket Price: ${formatSheetText(ticketPrice)}</div>
                     <div class="show-tickets-mobile">${buyTicketsHTML}</div>
                 </div>
             `;
@@ -1153,7 +1152,8 @@ function initReleaseCampaign() {
         }
 
         if (remaining.state === 'released') {
-            kickerEl.textContent = campaign.releasedKicker || 'Out Now';
+            kickerEl.hidden = true;
+            kickerEl.textContent = '';
             countdownEl.hidden = true;
             dateEl.hidden = true;
             dateEl.textContent = '';
@@ -1172,6 +1172,7 @@ function initReleaseCampaign() {
         applyLink(ctaEl, campaign.preReleaseUrl);
         applyLink(artLink, campaign.preReleaseUrl);
 
+        kickerEl.hidden = false;
         if (remaining.state === 'urgent') {
             kickerEl.textContent = campaign.urgentKicker || 'Drops Tonight';
             dateEl.hidden = true;

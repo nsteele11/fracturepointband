@@ -11,15 +11,44 @@
     </script>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+    <meta http-equiv="Pragma" content="no-cache">
+    <meta http-equiv="Expires" content="0">
     <meta name="color-scheme" content="dark">
     <meta name="theme-color" content="#000000">
+    <script>
+        (function () {
+            var build = '20261129d';
+            var key = 'fp-build';
+            var current;
+            try {
+                current = localStorage.getItem(key);
+                if (current === build) {
+                    var clean = new URL(location.href);
+                    if (clean.searchParams.has('cb')) {
+                        clean.searchParams.delete('cb');
+                        history.replaceState(null, '', clean.pathname + clean.search + clean.hash);
+                    }
+                    return;
+                }
+                localStorage.setItem(key, build);
+            } catch (e) {
+                return;
+            }
+            if (!current) return;
+            var url = new URL(location.href);
+            if (url.searchParams.get('cb') === build) return;
+            url.searchParams.set('cb', build);
+            location.replace(url.toString());
+        })();
+    </script>
     <title>FracturePoint</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Special+Elite&display=swap" rel="stylesheet">
     <link rel="icon" type="image/png" href="logofav.png">
     <link rel="shortcut icon" type="image/png" href="logofav.png">
-    <link rel="stylesheet" href="styles.css">
+    <link rel="stylesheet" href="styles.css?v=20261129d">
 </head>
 <body>
     <nav class="navbar">
@@ -50,7 +79,7 @@
                                 <th>Doors</th>
                                 <th>Venue</th>
                                 <th>City</th>
-                                <th>Pre Order Price</th>
+                                <th>Ticket Price</th>
                                 <th>Tickets</th>
                             </tr>
                         </thead>
@@ -249,7 +278,7 @@
     </div>
 
     <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
-    <script src="script.js"></script>
+    <script src="script.js?v=20261129d"></script>
 </body>
 </html>
 
