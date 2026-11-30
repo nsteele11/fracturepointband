@@ -165,6 +165,10 @@ body::before {
     font-weight: 700;
 }
 
+#past-shows-heading {
+    scroll-margin-top: 16rem;
+}
+
 /* Release campaign hero */
 .release-campaign[hidden] {
     display: none !important;
@@ -1510,6 +1514,10 @@ body::before {
 
     .section-title {
         font-size: 2rem;
+    }
+
+    #past-shows-heading {
+        scroll-margin-top: 14.5rem;
     }
 
     .main-content {

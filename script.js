@@ -1446,10 +1446,23 @@ document.addEventListener('DOMContentLoaded', function() {
         else showSection(page, 'none');
     }
 
+    function scrollToSetlists() {
+        showSection('shows', 'query');
+        const target = document.getElementById('past-shows-heading');
+        if (!target) return;
+        requestAnimationFrame(function() {
+            target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        });
+    }
+
     // Wire navigation first so tab clicks always work
     navLinks.forEach(link => {
         link.addEventListener('click', function(e) {
             e.preventDefault();
+            if (this.getAttribute('data-scroll') === 'past-shows-heading') {
+                scrollToSetlists();
+                return;
+            }
             const page = this.getAttribute('data-page');
             if (!page) return;
             showSection(page, 'query');
