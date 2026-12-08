@@ -39,6 +39,14 @@ const RELEASE_CAMPAIGN = {
     postReleaseUrl: 'https://distrokid.com/hyperfollow/fracturepoint3/violent-eyes'
 };
 
+// Middle promo beside the Violent Eyes card. Static presave — not tied to the countdown.
+const UPCOMING_RELEASE = {
+    title: 'The Wolf (Goodbye)',
+    dateLabel: 'Releasing January 8',
+    ctaText: 'Presave Now',
+    url: 'https://distrokid.com/hyperfollow/fracturepoint3/the-wolf-goodbye'
+};
+
 // Merch catalog — replace image paths with product photos and squareUrl with Square checkout links when ready
 const MERCH_PRODUCTS = [
     {
@@ -1084,35 +1092,49 @@ function initReleaseCampaign() {
     const title = campaign.title || '';
     const artworkSrc = encodeURI(campaign.artwork || '');
     const artworkAlt = campaign.artworkAlt || title;
+    const upcoming = UPCOMING_RELEASE || {};
+    const upcomingTitle = upcoming.title || '';
+    const upcomingDate = upcoming.dateLabel || '';
+    const upcomingCtaText = upcoming.ctaText || 'Presave Now';
+    const upcomingUrl = upcoming.url || '#';
 
     root.innerHTML =
-        '<div class="release-campaign-panel">' +
+        '<div class="release-campaign-layout">' +
             '<a class="release-campaign-art" id="release-campaign-art-link" href="#">' +
                 '<img src="' + artworkSrc + '" alt="' + artworkAlt.replace(/"/g, '&quot;') + '">' +
             '</a>' +
-            '<div class="release-campaign-body">' +
-                '<h2 class="release-campaign-title">' + title + '</h2>' +
-                '<p class="release-campaign-kicker" id="release-campaign-kicker"></p>' +
-                '<div class="release-campaign-countdown" id="release-campaign-countdown">' +
-                    '<div class="release-unit" data-unit="days" id="release-unit-days">' +
-                        '<span class="release-unit-value" id="release-days">00</span>' +
-                        '<span class="release-unit-label"><span class="unit-label-full">Days</span><span class="unit-label-short">Days</span></span>' +
-                    '</div>' +
-                    '<div class="release-unit" data-unit="hours">' +
-                        '<span class="release-unit-value" id="release-hours">00</span>' +
-                        '<span class="release-unit-label"><span class="unit-label-full">Hours</span><span class="unit-label-short">Hrs</span></span>' +
-                    '</div>' +
-                    '<div class="release-unit" data-unit="minutes">' +
-                        '<span class="release-unit-value" id="release-minutes">00</span>' +
-                        '<span class="release-unit-label"><span class="unit-label-full">Minutes</span><span class="unit-label-short">Min</span></span>' +
-                    '</div>' +
-                    '<div class="release-unit" data-unit="seconds">' +
-                        '<span class="release-unit-value" id="release-seconds">00</span>' +
-                        '<span class="release-unit-label"><span class="unit-label-full">Seconds</span><span class="unit-label-short">Sec</span></span>' +
-                    '</div>' +
+            '<div class="release-campaign-panel release-campaign-upcoming">' +
+                '<div class="release-campaign-body">' +
+                    '<h2 class="release-campaign-title">' + upcomingTitle + '</h2>' +
+                    '<p class="release-campaign-date">' + upcomingDate + '</p>' +
+                    '<a class="release-campaign-cta" id="release-upcoming-cta" href="#">' + upcomingCtaText + '</a>' +
                 '</div>' +
-                '<p class="release-campaign-date" id="release-campaign-date"></p>' +
-                '<a class="release-campaign-cta" id="release-campaign-cta" href="#">Pre-Save</a>' +
+            '</div>' +
+            '<div class="release-campaign-panel release-campaign-current">' +
+                '<div class="release-campaign-body">' +
+                    '<h2 class="release-campaign-title">' + title + '</h2>' +
+                    '<p class="release-campaign-kicker" id="release-campaign-kicker"></p>' +
+                    '<div class="release-campaign-countdown" id="release-campaign-countdown">' +
+                        '<div class="release-unit" data-unit="days" id="release-unit-days">' +
+                            '<span class="release-unit-value" id="release-days">00</span>' +
+                            '<span class="release-unit-label"><span class="unit-label-full">Days</span><span class="unit-label-short">Days</span></span>' +
+                        '</div>' +
+                        '<div class="release-unit" data-unit="hours">' +
+                            '<span class="release-unit-value" id="release-hours">00</span>' +
+                            '<span class="release-unit-label"><span class="unit-label-full">Hours</span><span class="unit-label-short">Hrs</span></span>' +
+                        '</div>' +
+                        '<div class="release-unit" data-unit="minutes">' +
+                            '<span class="release-unit-value" id="release-minutes">00</span>' +
+                            '<span class="release-unit-label"><span class="unit-label-full">Minutes</span><span class="unit-label-short">Min</span></span>' +
+                        '</div>' +
+                        '<div class="release-unit" data-unit="seconds">' +
+                            '<span class="release-unit-value" id="release-seconds">00</span>' +
+                            '<span class="release-unit-label"><span class="unit-label-full">Seconds</span><span class="unit-label-short">Sec</span></span>' +
+                        '</div>' +
+                    '</div>' +
+                    '<p class="release-campaign-date" id="release-campaign-date"></p>' +
+                    '<a class="release-campaign-cta" id="release-campaign-cta" href="#">Pre-Save</a>' +
+                '</div>' +
             '</div>' +
         '</div>';
 
@@ -1125,11 +1147,13 @@ function initReleaseCampaign() {
     const minutesEl = document.getElementById('release-minutes');
     const secondsEl = document.getElementById('release-seconds');
     const ctaEl = document.getElementById('release-campaign-cta');
+    const upcomingCtaEl = document.getElementById('release-upcoming-cta');
     const artLink = document.getElementById('release-campaign-art-link');
     let timerId = null;
     let lastState = '';
 
     function applyLink(el, url) {
+        if (!el) return;
         const hasUrl = Boolean(url) && url !== '#';
         el.href = hasUrl ? url : '#';
         if (hasUrl) {
@@ -1140,6 +1164,8 @@ function initReleaseCampaign() {
             el.removeAttribute('rel');
         }
     }
+
+    applyLink(upcomingCtaEl, upcomingUrl);
 
     function render(nowMs) {
         const remaining = getReleaseRemaining(releaseMs, nowMs);
