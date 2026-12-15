@@ -1551,8 +1551,9 @@ body::before {
     text-align: left;
 }
 
-/* Responsive Design */
-@media (max-width: 768px) {
+/* Phone layout only. Keep the compact row header + shows table on
+   desktop Chrome even when the window is zoomed or not full-width. */
+@media (max-width: 600px) {
     .navbar {
         padding: 0.35rem 0;
     }
